@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Yolum</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <script src="https://api-maps.yandex.ru/2.1/?apikey=YOUR_API_KEY&lang=en_US&load=package.full" type="text/javascript"></script>
+
+    <style>
+        :root {
+            --bg-color: #0f1218;
+            --text-color: #ffffff;
+            --accent-color: #3b82f6; 
+            --accent-glow: rgba(59, 130, 246, 0.4);
+            --glass-bg: rgba(15, 23, 42, 0.85); /* Darker, more premium slate */
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-blur: 24px;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            
+            --font-head: 'Montserrat', sans-serif;
+            --font-body: 'Inter', sans-serif;
+            
+            --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 20px 40px -5px rgba(0, 0, 0, 0.6);
+            
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            background: #111827;
+            filter: grayscale(0.3) saturate(0.8) contrast(1.1) brightness(0.95);
+        }
+
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            box-shadow: var(--shadow-lg);
+            z-index: 10;
+        }
+
+        /* --- Brand Header (Replaces Search) --- */
+        .brand-container {
+            position: absolute;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            z-index: 100;
+            background: rgba(15, 23, 42, 0.75); /* Slightly darker for legibility */
+            border-radius: 20px;
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .brand-title {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 800;
+            font-size: 1.4rem;
+            letter-spacing: 1px;
+            color: white;
+            text-transform: uppercase;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+
+        .brand-subtitle {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            color: #94a3b8;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--danger);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--danger);
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+
+        /* Mobile specific adjustments for brand */
+        @media (max-width: 600px) {
+            .brand-container { 
+                top: 16px; 
+                width: 90%; 
+                padding: 10px;
+            }
+            .brand-title { font-size: 1.2rem; }
+        }
+
+        /* --- Info Badges --- */
+        .info-badges {
+            position: absolute;
+            top: 90px;
+            right: 20px; 
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: flex-end;
+            z-index: 90;
+            pointer-events: none;
+        }
+
+        .info-badge {
+            pointer-events: auto;
+            padding: 8px 14px;
+            background: rgba(0, 0, 0, 0.5); /* Darker contrast */
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        /* --- Side Actions (Location, Panorama) --- */
+        .side-actions {
+            position: absolute;
+            bottom: 160px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            z-index: 90;
+        }
+
+        .action-btn {
+            width: 56px;
+            height: 56px;
+            border-radius: 18px; /* Squircle */
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            color: white;
+            font-size: 1.4rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: var(--shadow-lg);
+            transition: all 0.3s var(--ease-out-expo);
+            backdrop-filter: blur(var(--glass-blur));
+        }
+
+        .action-btn:hover {
+            transform: translateY(-2px) scale(1.05);
+            border-color: var(--accent-color);
+            background: rgba(30, 41, 59, 0.9);
+        }
+
+        .action-btn:active { transform: scale(0.95); }
+        
+        .action-btn.primary {
+            background: var(--accent-color);
+            border-color: var(--accent-color);
+            box-shadow: 0 8px 20px -4px var(--accent-glow);
+        }
+        .action-btn.primary:hover { background: #2563eb; }
+
+        /* --- Bottom Controls --- */
+        .bottom-controls {
+            position: absolute;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            align-items: center;
+            z-index: 100;
+            width: 100%;
+            pointer-events: none;
+        }
+
+        .filter-bar {
+            pointer-events: auto;
+            display: flex;
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--glass-blur));
+            border: 1px solid var(--glass-border);
+            padding: 5px;
+            border-radius: 20px;
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* --- Legend Bar (Improved) --- */
+        .legend-bar {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            padding: 6px;
+            gap: 12px;
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 24px;
+        }
+
+        .filter-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 18px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: white;
+            cursor: default;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: transform 0.2s;
+        }
+        
+        .filter-item:hover { transform: translateY(-1px); }
+
+        .dot-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: block;
+        }
+
+        /* Specific Legend Visuals */
+        .filter-item[data-type="heavy"] { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3); }
+        .filter-item[data-type="heavy"] .dot-indicator { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+        .filter-item[data-type="heavy"] span { color: #fca5a5; }
+
+        .filter-item[data-type="medium"] { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.3); }
+        .filter-item[data-type="medium"] .dot-indicator { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+        .filter-item[data-type="medium"] span { color: #fcd34d; }
+
+        .filter-item[data-type="open"] { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); }
+        .filter-item[data-type="open"] .dot-indicator { background: #10b981; box-shadow: 0 0 8px #10b981; }
+        .filter-item[data-type="open"] span { color: #6ee7b7; }
+
+        .sys-controls {
+            pointer-events: auto;
+            display: flex;
+            gap: 12px;
+        }
+
+        .sys-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.3s var(--ease-out-expo);
+            box-shadow: var(--shadow-lg);
+            backdrop-filter: blur(var(--glass-blur));
+        }
+        .sys-btn:hover { transform: translateY(-2px); border-color: var(--accent-color); }
+
+        /* --- LIGHT MODE --- */
+        body.light-mode {
+            --bg-color: #f1f5f9;
+            --text-color: #1e293b;
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 20px 40px -5px rgba(200, 200, 200, 0.5);
+        }
+
+        body.light-mode #map {
+            filter: none; /* Restore original bright map */
+        }
+        
+        body.light-mode .brand-title { color: #0f172a; text-shadow: none; }
+        body.light-mode .brand-subtitle { color: #64748b; }
+        
+        body.light-mode .filter-item {
+            background: rgba(0,0,0,0.04);
+            border-color: rgba(0,0,0,0.05);
+            color: #475569;
+        }
+        
+        body.light-mode .toast {
+            background: rgba(255, 255, 255, 0.9);
+            color: #1e293b;
+            border-color: rgba(0,0,0,0.1);
+        }
+
+        /* --- Overlays & Utilities --- */
+        .loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0f1218; z-index: 9999;
+            display: flex; justify-content: center; align-items: center;
+            transition: opacity 0.5s ease;
+        }
+        .spinner-main {
+            width: 48px; height: 48px;
+            border: 4px solid rgba(59, 130, 246, 0.2);
+            border-top-color: var(--accent-color);
+            border-radius: 50%;
+            animation: spin 1s infinite linear;
+        }
+
+        .toast {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: rgba(15, 23, 42, 0.9);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 50px;
+            border: 1px solid var(--glass-border);
+            font-weight: 500;
+            font-size: 0.9rem;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s var(--ease-out-expo);
+            z-index: 2000;
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+        }
+        .toast.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+        .toast.error { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+
+        .user-pulse {
+            width: 20px; height: 20px;
+            background: var(--accent-color);
+            border: 3px solid white;
+            border-radius: 50%;
+            box-shadow: 0 0 20px var(--accent-color);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes pulse { 0% { transform: scale(0.9); opacity: 1; } 100% { transform: scale(2); opacity: 0; } }
+
+        /* Hide Yandex Copyrights & Branding (User Request) */
+        [class*="copyright"] { display: none !important; }
+        [class*="ymaps-2"][class*="-map-copyrights-promo"] { display: none !important; }
+        
+        /* Hide Specific User-Requested Element */
+        #id_17687315204823816862 { display: none !important; }
+        
+        /* Hide Yandex Toolbar (User Request) */
+        .ymaps-2-1-79-controls__toolbar_right { display: none !important; }
+        
+        @media (max-width: 600px) {
+            .search-container { width: 94%; top: 16px; }
+            .info-badges { top: 88px; right: 16px; }
+            .side-actions { bottom: 180px; }
+            .legend-bar { gap: 6px; padding: 4px 8px; }
+            .filter-item { padding: 6px 12px; font-size: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Loader -->
+    <div class="loader" id="loader"><div class="spinner-main"></div></div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"><span>Notification</span></div>
+
+    <!-- Map -->
+    <div id="map"></div>
+
+    <!-- UI: Header / Branding (Replaces Search) -->
+    <div class="brand-container glass-panel">
+        <div class="brand-title">YOLUM</div>
+        <div class="brand-subtitle">
+            <span class="live-dot"></span> Canlı İzləmə
+        </div>
+    </div>
+
+    <!-- UI: Info -->
+    <div class="info-badges">
+        <div class="info-badge" id="weather"><span>...</span></div>
+        <div class="info-badge" id="clock"><span>...</span></div>
+    </div>
+
+    <!-- UI: Side Actions (Panorama Removed) -->
+    <div class="side-actions">
+        <button class="action-btn primary" onclick="locateUser()" title="Məkanım">📍</button>
+    </div>
+
+    <!-- UI: Bottom Controls -->
+    <div class="bottom-controls">
+        <!-- Changed to static legend (non-clickable) -->
+        <div class="legend-bar glass-panel">
+            <div class="filter-item" data-type="heavy"><span class="dot-indicator"></span> <span>Sıx</span></div>
+            <div class="filter-item" data-type="medium"><span class="dot-indicator"></span> <span>Orta</span></div>
+            <div class="filter-item" data-type="open"><span class="dot-indicator"></span> <span>Sərbəst</span></div>
+        </div>
+        
+        <div class="sys-controls">
+            <button class="sys-btn" id="theme-btn" onclick="toggleTheme()" title="Rejim (Dark/Light)">🌙</button>
+            <button class="sys-btn" onclick="toggleTraffic()" title="Tıxac Layını Aç/Bağla">👁️</button>
+            <button class="sys-btn" onclick="resetView()" title="Xəritəni Sıfırla">🎯</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Core Config ---
+        const CONFIG = {
+            center: [40.4093, 49.8671], // Baku Center
+            zoom: 11,
+            minZoom: 6,
+            maxZoom: 19
+        };
+
+        // --- State ---
+        let map;
+        let trafficControl;
+        let userMarker;
+        let isLightMode = false;
+        // panoramaPlayer removed
+
+        function toggleTheme() {
+            isLightMode = !isLightMode;
+            document.body.classList.toggle('light-mode', isLightMode);
+            // Update Icon
+            document.getElementById('theme-btn').innerText = isLightMode ? '☀️' : '🌙';
+        }
+
+        // --- Init ---
+        ymaps.ready(init);
+
+        function init() {
+            // Remove Loader
+            const loader = document.getElementById('loader');
+            loader.style.opacity = '0';
+            setTimeout(() => loader.remove(), 500);
+
+            // Map Setup
+            map = new ymaps.Map("map", {
+                center: CONFIG.center,
+                zoom: CONFIG.zoom,
+                controls: []
+            }, {
+                minZoom: CONFIG.minZoom,
+                maxZoom: CONFIG.maxZoom,
+                suppressMapOpenBlock: true
+            });
+
+            // Traffic
+            trafficControl = new ymaps.control.TrafficControl({ state: { trafficShown: true } });
+            map.controls.add(trafficControl);
+            
+            // Listeners
+            startDataLoop();
+        }
+
+        // --- Check removed search functions ---
+
+        // Panorama functions removed
+
+        // --- Feature: Location ---
+        function locateUser() {
+            if(!navigator.geolocation) return showToast("Geolokasiya dəstəklənmir.", true);
+            
+            showToast("Məkanınız axtarılır...");
+            navigator.geolocation.getCurrentPosition(pos => {
+                const coords = [pos.coords.latitude, pos.coords.longitude];
+                
+                if(!userMarker) {
+                    const Layout = ymaps.templateLayoutFactory.createClass('<div class="user-pulse"></div>');
+                    userMarker = new ymaps.Placemark(coords, {}, {
+                        iconLayout: Layout,
+                        iconShape: { type: 'Rectangle', coordinates: [[-10,-10],[10,10]] }
+                    });
+                    map.geoObjects.add(userMarker);
+                } else {
+                    userMarker.geometry.setCoordinates(coords);
+                }
+                
+                map.setCenter(coords, 16, { duration: 1200, timingFunction: 'ease-in-out' });
+            }, () => showToast("İcazə verilmədi.", true));
+        }
+
+        // --- UI Logic ---
+        // Filters removed - now just static legend
+        
+        function toggleTraffic() {
+            const state = trafficControl.state.get('trafficShown');
+            trafficControl.state.set('trafficShown', !state);
+            showToast(state ? "Tıxac görünümü: Bağlı" : "Tıxac görünümü: Açıq");
+        }
+
+        function resetView() {
+            map.setCenter(CONFIG.center, CONFIG.zoom, { duration: 800 });
+            showToast("Mərkəzə qayıdıldı");
+        }
+
+        // --- Data & Helpers ---
+        function showToast(msg, isError = false) {
+            const el = document.getElementById('toast');
+            el.innerHTML = (isError ? '⚠️ ' : 'ℹ️ ') + msg;
+            el.className = 'toast show ' + (isError ? 'error' : '');
+            setTimeout(() => el.classList.remove('show'), 3000);
+        }
+
+        function startDataLoop() {
+            updateTime();
+            fetchWeather();
+            setInterval(updateTime, 1000);
+            setInterval(fetchWeather, 600000);
+        }
+
+        function updateTime() {
+            const now = new Date();
+            document.querySelector('#clock span').innerText = '⏰ ' + now.toLocaleTimeString('en-US', { timeZone: 'Asia/Baku', hour:'2-digit', minute:'2-digit', hour12:false });
+        }
+
+        async function fetchWeather() {
+            try {
+                const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=40.4093&longitude=49.8671&current_weather=true');
+                const d = await r.json();
+                const t = Math.round(d.current_weather.temperature);
+                let i = '☀️';
+                if(d.current_weather.weathercode > 50) i = '🌧️';
+                document.querySelector('#weather span').innerText = `${i} ${t}°C`;
+            } catch(e) {}
+        }
+    </script>
+</body>
+</html>
